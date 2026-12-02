@@ -18,4 +18,17 @@ impl Terminal {
             })
             .collect()
     }
+
+    /// The Ghostty app's prompt clear: at the resize, not at the shell's
+    /// next byte (option 1028 off).
+    #[doc(hidden)]
+    pub fn trace_set_waits(&mut self, waits: bool) -> Result<()> {
+        check(unsafe {
+            sys::ghostty_terminal_set(
+                self.raw,
+                sys::GHOSTTY_TERMINAL_OPT_PROMPT_REDRAW_WAITS_FOR_SHELL,
+                (&waits as *const bool).cast(),
+            )
+        })
+    }
 }

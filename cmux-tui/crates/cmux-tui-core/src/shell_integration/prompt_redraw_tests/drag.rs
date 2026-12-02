@@ -43,7 +43,7 @@ fn joined(term: &mut ghostty_vt::Terminal) -> String {
 /// One shell set up for the drags: its launch, its HOME (removed after),
 /// the working directory, and a piece of its prompt that arrives with it.
 pub(super) struct Setup {
-    name: &'static str,
+    pub(super) name: &'static str,
     pub(super) launched: ShellLaunch,
     pub(super) base: PathBuf,
     pub(super) cwd: PathBuf,
