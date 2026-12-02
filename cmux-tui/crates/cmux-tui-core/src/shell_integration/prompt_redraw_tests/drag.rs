@@ -25,7 +25,7 @@ const LONG: &str = ":typed-long-line-0123456789abcdefghij0123456789abcdefghij012
 
 /// The sizes of the drag: from 40 columns down to 12, up to 70, back to 40;
 /// rows follow the width as in a corner drag.
-fn drag_sizes() -> Vec<(u16, u16)> {
+pub(super) fn drag_sizes() -> Vec<(u16, u16)> {
     let mut cols: Vec<u16> = (12..40).rev().step_by(4).collect();
     cols.extend((12..=70).step_by(6));
     cols.extend((40..70).rev().step_by(6));
@@ -42,24 +42,24 @@ fn joined(term: &mut ghostty_vt::Terminal) -> String {
 
 /// One shell set up for the drags: its launch, its HOME (removed after),
 /// the working directory, and a piece of its prompt that arrives with it.
-struct Setup {
+pub(super) struct Setup {
     name: &'static str,
-    launched: ShellLaunch,
-    base: PathBuf,
-    cwd: PathBuf,
-    ready: &'static [u8],
+    pub(super) launched: ShellLaunch,
+    pub(super) base: PathBuf,
+    pub(super) cwd: PathBuf,
+    pub(super) ready: &'static [u8],
 }
 
 /// A shell on a PTY with the daemon's terminal behind it.
-struct Pane {
-    pty: TestPty,
-    term: ghostty_vt::Terminal,
+pub(super) struct Pane {
+    pub(super) pty: TestPty,
+    pub(super) term: ghostty_vt::Terminal,
     size: (u16, u16),
     ready: &'static [u8],
 }
 
 impl Pane {
-    fn start(setup: &Setup) -> Self {
+    pub(super) fn start(setup: &Setup) -> Self {
         let size = (40, 16);
         let mut command = cmux_pty::PtyCommand::new(&setup.launched.command[0]);
         command.args(setup.launched.command[1..].iter().cloned());
@@ -142,7 +142,7 @@ impl Pane {
     }
 }
 
-fn pty_size((cols, rows): (u16, u16)) -> cmux_pty::PtySize {
+pub(super) fn pty_size((cols, rows): (u16, u16)) -> cmux_pty::PtySize {
     cmux_pty::PtySize { rows, cols, pixel_width: 0, pixel_height: 0 }
 }
 
@@ -189,7 +189,7 @@ fn env(base: &Path) -> Vec<(String, String)> {
     ]
 }
 
-fn zsh_setup() -> Option<Setup> {
+pub(super) fn zsh_setup() -> Option<Setup> {
     let Some(zsh) = shell_path(Shell::Zsh) else {
         test_pty::skip("PROMPT-REDRAW-SKIP", "zsh", "zsh is not installed");
         return None;
@@ -206,7 +206,7 @@ fn zsh_setup() -> Option<Setup> {
 
 /// A theme that sets the prompt from a precmd hook it keeps last, as
 /// powerlevel10k does: zsh's integration cannot mark that PS1.
-fn zsh_theme_setup() -> Option<Setup> {
+pub(super) fn zsh_theme_setup() -> Option<Setup> {
     let Some(zsh) = shell_path(Shell::Zsh) else {
         test_pty::skip("PROMPT-REDRAW-SKIP", "zsh", "zsh is not installed");
         return None;
@@ -230,7 +230,7 @@ precmd_functions+=(_drag_theme_precmd)
     Some(Setup { name: "zsh theme", launched, base, cwd, ready: b"theme-left> " })
 }
 
-fn zsh_powerlevel10k_setup() -> Option<Setup> {
+pub(super) fn zsh_powerlevel10k_setup() -> Option<Setup> {
     let Some(zsh) = shell_path(Shell::Zsh) else {
         test_pty::skip("PROMPT-REDRAW-SKIP", "zsh", "zsh is not installed");
         return None;
@@ -247,13 +247,13 @@ fn zsh_powerlevel10k_setup() -> Option<Setup> {
         base.join(".zshrc"),
         format!(
             r#"print -r -- '{GREETING}'
-source {p10k}/config/p10k-classic.zsh
+source '{p10k}/config/p10k-classic.zsh'
 typeset -g POWERLEVEL9K_DISABLE_GITSTATUS=true
 typeset -g POWERLEVEL9K_INSTANT_PROMPT=off
 typeset -g POWERLEVEL9K_LEFT_PROMPT_ELEMENTS=(dir)
 typeset -g POWERLEVEL9K_RIGHT_PROMPT_ELEMENTS=(status anaconda)
 typeset -g POWERLEVEL9K_STATUS_OK=true
-source {p10k}/powerlevel10k.zsh-theme
+source '{p10k}/powerlevel10k.zsh-theme'
 "#,
             p10k = p10k.display()
         ),
@@ -266,7 +266,7 @@ source {p10k}/powerlevel10k.zsh-theme
     Some(Setup { name: "zsh + powerlevel10k", launched, base, cwd, ready: b"tools" })
 }
 
-fn bash_setup() -> Option<Setup> {
+pub(super) fn bash_setup() -> Option<Setup> {
     // Apple's /bin/bash 3.2 gets no integration (see detect_shell); macOS
     // takes the pinned bash 5.3.
     let Some(bash) = shell_path(Shell::Bash) else {
@@ -279,7 +279,7 @@ fn bash_setup() -> Option<Setup> {
     Some(Setup { name: "bash", launched, base, cwd, ready: b"bash-left> " })
 }
 
-fn fish_setup() -> Option<Setup> {
+pub(super) fn fish_setup() -> Option<Setup> {
     let Some(fish) = shell_path(Shell::Fish) else {
         test_pty::skip("PROMPT-REDRAW-SKIP", "fish", "fish is not installed");
         return None;

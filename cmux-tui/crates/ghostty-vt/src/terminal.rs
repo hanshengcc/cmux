@@ -71,6 +71,8 @@ mod clear_history;
 
 mod prompt_redraw;
 
+mod trace_marks;
+
 mod history_runs;
 #[cfg(test)]
 use history_runs::*;

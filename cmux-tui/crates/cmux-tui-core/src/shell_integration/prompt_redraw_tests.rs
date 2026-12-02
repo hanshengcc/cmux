@@ -15,6 +15,7 @@ use super::*;
 use std::time::{Duration, Instant};
 
 mod drag;
+mod drag_trace;
 mod startup;
 
 /// Line 1 of every prompt: padded close to the 40-column start width, so a
