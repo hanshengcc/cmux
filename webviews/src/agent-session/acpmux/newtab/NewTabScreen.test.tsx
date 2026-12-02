@@ -31,6 +31,8 @@ import { configureKeyStyle } from "../../../ui/keyStyle";
 import { resetStashForTests, stashedNow, type StashTransport } from "../composer/draftStash";
 import { Popover } from "../../../ui/Popover";
 import { noteReplaced } from "../sessionIndex";
+import { setTabRow } from "../header/tabRow";
+import { readFileSync } from "node:fs";
 
 let dom: JSDOM | undefined;
 let root: Root | undefined;
@@ -3496,4 +3498,43 @@ test("clicking Extensions, Browser Profile, and More in the New Tab omnibar trig
 
   expect(clicks.map((entry) => entry.button)).toEqual(["extensions", "profile", "more"]);
   expect(clicks.every((entry) => entry.width >= 1 && entry.height >= 1)).toBe(true);
+});
+
+// #73119: the omnibar moves down only by the part of the tab row over the page. A row offered while the page sits
+// below the strip (its parked chat view reported no tools) left a second, empty row between the tabs and the bar.
+test("the New Tab omnibar clears only the part of the tab row that covers the page", async () => {
+  const shell = () => document.querySelector<HTMLElement>(".nt-omnibar-shell")!;
+  const renderWith = async (row: unknown) => {
+    await act(async () => {
+      setTabRow(row);
+      root!.render(<NewTabScreen {...firstRunProps} snapshot={noChat()} />);
+    });
+  };
+  try {
+    await renderWith({ height: 38, trailingInset: 30, covered: false });
+    expect(shell().dataset.underTabs).toBe("true");
+    expect(shell().style.getPropertyValue("--nt-omni-strip-h")).toBe("");
+
+    await renderWith({ height: 38, trailingInset: 30, covered: true });
+    expect(shell().style.getPropertyValue("--nt-omni-strip-h")).toBe("38px");
+
+    // An App from before the flag covered the page with every row it offered.
+    await renderWith({ height: 38, trailingInset: 30 });
+    expect(shell().style.getPropertyValue("--nt-omni-strip-h")).toBe("38px");
+
+    await renderWith({ height: 0, trailingInset: 0 });
+    expect(shell().dataset.underTabs).toBeUndefined();
+    expect(shell().style.getPropertyValue("--nt-omni-strip-h")).toBe("");
+  } finally {
+    act(() => setTabRow(undefined));
+  }
+});
+
+test("the New Tab omnibar's top offset comes from the inline cover, never the chat's tab-row height", () => {
+  const css = readFileSync(new URL("./newTabOmnibar.css", import.meta.url), "utf8");
+  const shellRule = css.match(/\.nt-omnibar-shell \{([^}]*)\}/)?.[1] ?? "";
+  expect(shellRule).toMatch(/--nt-omni-strip-h:\s*0px;/);
+  expect(css).not.toMatch(/--acpmux-tab-row-height/);
+  const top = css.match(/\.nt-omnibar-top \{([^}]*)\}/)?.[1] ?? "";
+  expect(top).toMatch(/margin-top:\s*var\(--nt-omni-strip-h\);/);
 });

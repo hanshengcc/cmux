@@ -17,7 +17,8 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  --nt-omni-strip-h: var(--acpmux-tab-row-height, var(--nt-omni-tab-row-h, 0px));
+  /* The part of the tab row over the page (header/tabRow.ts tabRowCover), set inline; 0 below the strip (#73119). */
+  --nt-omni-strip-h: 0px;
 
   /* Exact Default-density dimensions (tokens.rs:350-423, scaled only by interface scale) */
   --nt-omni-scale: var(--cmux-interface-scale, 1);

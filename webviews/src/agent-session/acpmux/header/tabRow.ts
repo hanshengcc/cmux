@@ -20,6 +20,11 @@ export interface TabRow {
   /// their full width, past the tools (PaneContentView, TabRowAccessoryFit; #53314: the tabs fill the row first, the
   /// summary only gets what is left). Absent: no limit beyond the half of the row.
   readonly accessoryRoom?: number;
+  /// The row lies over the page's top (AgentPaneTabRow `covers`): the pane lays the page over the strip only while the
+  /// chat's tools are in the row. False: the page starts below the strip, so what it pushes down by `height` would
+  /// sit a second row lower (#73119: a New Tab page, whose parked chat view reports no tools). Absent (an older
+  /// App): covered, as before.
+  readonly covered?: boolean;
 }
 
 /// Space between the last tab and the tools, in the width the page reports: the tools' own pitch, not a gutter.
@@ -41,6 +46,7 @@ export function setTabRow(value: unknown, view: string | null = null): void {
     nativeRowTools?: unknown;
     soloTab?: unknown;
     accessoryRoom?: unknown;
+    covered?: unknown;
   };
   const accessoryRoom =
     typeof raw.accessoryRoom === "number" && Number.isFinite(raw.accessoryRoom)
@@ -54,6 +60,7 @@ export function setTabRow(value: unknown, view: string | null = null): void {
           trailingInset: pixels(raw.trailingInset),
           nativeRowTools: raw.nativeRowTools === true,
           soloTab: raw.soloTab === true,
+          covered: raw.covered !== false,
           ...(accessoryRoom === undefined ? {} : { accessoryRoom }),
         }
       : NONE;
@@ -65,6 +72,11 @@ export function setTabRow(value: unknown, view: string | null = null): void {
 
 /// The row the App offers now.
 export const useTabRow = (): TabRow => store.use();
+
+/// How far the row reaches over the page's top, CSS pixels: its height while it covers the page, else 0 (the page
+/// already starts below the strip). Content that clears the row (the New Tab omnibar) moves down by this, never by
+/// `height` alone (#73119).
+export const tabRowCover = (row: TabRow): number => (row.height > 0 && row.covered !== false ? row.height : 0);
 
 /// The header's height and right inset in the row, for the stage that holds the header and the
 /// summary card (header.css, summary.css); none outside it.

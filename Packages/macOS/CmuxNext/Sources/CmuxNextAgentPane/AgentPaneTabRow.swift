@@ -16,7 +16,7 @@ public import Foundation
     /// Called when ``toolsWidth`` changes, or the page loads again (the pane lays out again).
     public var onChange: (() -> Void)?
     /// The row last pushed to the page, nil before the first.
-    private(set) var offered: (height: CGFloat, trailingInset: CGFloat, soloTab: Bool, accessoryRoom: CGFloat?)?
+    private(set) var offered: (height: CGFloat, trailingInset: CGFloat, soloTab: Bool, accessoryRoom: CGFloat?, covered: Bool)?
     /// The most the row's accessories (none today) may take, in points (`PaneTabRowSharing.setTabRowAccessoryRoom`):
     /// the room the pane's tabs leave at their full width (#53314); `.infinity` sets no limit.
     var accessoryRoom: CGFloat = .infinity
@@ -112,7 +112,8 @@ public import Foundation
     /// The `tabRow` event for the row last offered (a page that subscribes again gets it first).
     var event: AgentPageEvent {
         .tabRow(height: offered?.height ?? 0, trailingInset: offered?.trailingInset ?? 0,
-                nativeRowTools: offeredNativeRowTools ?? false, soloTab: offered?.soloTab ?? false, accessoryRoom: offered?.accessoryRoom)
+                nativeRowTools: offeredNativeRowTools ?? false, soloTab: offered?.soloTab ?? false, accessoryRoom: offered?.accessoryRoom,
+                covered: offered?.covered ?? false)
     }
 
     /// The tools' width in points at `zoom` (points per CSS pixel); nil while the page draws no tools in the row. A page
@@ -132,6 +133,12 @@ public import Foundation
         return neededWidth * max(0.25, zoom)
     }
 
+    /// Whether the pane lays the page over an offered row (`on`), so the row covers the page's top: only while its tools
+    /// are in the row (PaneContentView lays the host over the strip only for a positive ``sharedWidth(zoom:)``). A row
+    /// offered to tools that left it (a New Tab page's parked chat view reports 0, its need kept) puts the page under the
+    /// strip, and a page that pushed its content down by the row's height left a second row of empty space (#73119).
+    public func covers(on: Bool, zoom: CGFloat) -> Bool { on && sharedWidth(zoom: zoom) != nil }
+
     /// Offers `view`'s page the top `height` points of the pane, less `trailingInset` at the trailing
     /// end (0: no row), converted to CSS pixels; pushed only when it changed.
     public static func offer(points height: CGFloat, trailingInset: CGFloat, to view: AgentPaneView) {
@@ -139,9 +146,9 @@ public import Foundation
         let on = height > 0
         let nativeRowTools = view.model.tabRow.nativeToolsEnabled
         let row = view.model.tabRow
+        let shares = row.covers(on: on, zoom: zoom)
         let next = (height: on ? height / zoom : 0, trailingInset: on ? max(0, trailingInset) / zoom : 0, soloTab: on && !row.tabsShown,
-                    accessoryRoom: on ? accessoryRoomCSS(row.accessoryRoom / zoom) : nil)
-        let shares = on && row.sharedWidth(zoom: zoom) != nil
+                    accessoryRoom: on ? accessoryRoomCSS(row.accessoryRoom / zoom) : nil, covered: shares)
         view.setTabRowCover(shares ? height : 0) // the pane lays the view under the strip only then
         // The engine, not the shared host (which runs WebKit too, where the page is under the toolbar).
         row.holeFill = holeFill(chromium: view.chromiumPage != nil, shares: shares, tabsShown: row.tabsShown,
@@ -214,9 +221,11 @@ extension AgentPageEvent {
     /// The tab row the chat header's tools may sit in (`tabRow`): `{height, trailingInset, nativeRowTools, soloTab}`;
     /// `soloTab`: the pane holds this one tab, and the page runs its transcript up under the row (header/tabRow.ts).
     /// `accessoryRoom`: the most the row's accessories (none today) may take, CSS pixels; nil sends none (no limit).
-    static func tabRow(height: CGFloat, trailingInset: CGFloat, nativeRowTools: Bool, soloTab: Bool = false, accessoryRoom: CGFloat? = nil) -> AgentPageEvent {
+    /// `covered`: the row lies over the page's top (``AgentPaneTabRow/covers(on:zoom:)``); false, the page starts below the strip.
+    static func tabRow(height: CGFloat, trailingInset: CGFloat, nativeRowTools: Bool, soloTab: Bool = false, accessoryRoom: CGFloat? = nil,
+                       covered: Bool = false) -> AgentPageEvent {
         var value: [String: JSONValue] = ["height": .number(Double(height)), "trailingInset": .number(Double(trailingInset)),
-                                          "nativeRowTools": .bool(nativeRowTools), "soloTab": .bool(soloTab)]
+                                          "nativeRowTools": .bool(nativeRowTools), "soloTab": .bool(soloTab), "covered": .bool(covered)]
         if let accessoryRoom { value["accessoryRoom"] = .number(Double(accessoryRoom)) }
         return AgentPageEvent(kind: "tabRow", value: .object(value))
     }
