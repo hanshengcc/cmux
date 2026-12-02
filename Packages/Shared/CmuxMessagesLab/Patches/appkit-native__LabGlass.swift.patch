@@ -9,7 +9,95 @@
  }
  
  /// A glass container: the system container on macOS 26, a plain view below.
-@@ -69,12 +71,17 @@
+@@ -43,11 +45,86 @@
+ 
+     /// A glass container (NSGlassEffectContainerView on macOS 26 and newer).
+     static func container() -> any LabGlassContainer {
+-        if #available(macOS 26, *) { return NSGlassEffectContainerView() }
++        if #available(macOS 26, *) { return StillGlassContainerView() }  // cmux: keeps still through a window resize
+         return LegacyGlassContainerView()
+     }
+ }
+ 
++/// cmux: a system glass container that, while its window is resized live, skips a layout that finds it as it was laid
++/// out last: the same place and size in the window, backing scale and appearance, and nothing under it waiting for
++/// layout. A container's layout re-renders its SwiftUI glass graph, and AppKit marks every container for layout
++/// whenever any ancestor's frame changes (its geometry-in-window note), so in a window resize step Home's compose bar
++/// containers re-rendered once or twice each with nothing changed (the "+" container in every step, 0.6 ms of a 21 ms
++/// step, bench 2026-12-02). One layout runs when the resize ends, so whatever was skipped lands then.
++@available(macOS 26, *)
++final class StillGlassContainerView: NSGlassEffectContainerView {
++    private struct Look: Equatable {
++        var place: CGRect
++        var scale: CGFloat
++        var appearance: NSAppearance.Name
++    }
++
++    /// What the last layout drew for.
++    private var laidOut: Look?
++    /// A layout was skipped in this live resize.
++    private var owesLayout = false
++    /// Layouts that rendered the glass, and layouts skipped as still (tests).
++    private(set) var layoutsRun = 0
++    private(set) var layoutsSkipped = 0
++
++    private var look: Look? {
++        guard let window else { return nil }
++        return Look(place: convert(bounds, to: nil), scale: window.backingScaleFactor, appearance: effectiveAppearance.name)
++    }
++
++    /// Whether a view under this one waits for layout (a skipped walk would leave it waiting).
++    private var subtreeAwaitsLayout: Bool {
++        var views = subviews
++        while let view = views.popLast() {
++            if view.needsLayout { return true }
++            views.append(contentsOf: view.subviews)
++        }
++        return false
++    }
++
++    // AppKit lays out a view's subtree through this, not `layout()`; the container renders its glass in it.
++    @objc(_layoutSubtreeWithOldSize:)
++    func layoutSubtree(withOldSize oldSize: NSSize) {
++        let now = look
++        if window?.inLiveResize == true, let now, now == laidOut, !subtreeAwaitsLayout {
++            needsLayout = false
++            owesLayout = true
++            layoutsSkipped += 1
++            return
++        }
++        typealias Method = @convention(c) (NSView, Selector, NSSize) -> Void
++        let selector = NSSelectorFromString("_layoutSubtreeWithOldSize:") // crash-allow: AppKit private selector, called only when NSGlassEffectContainerView responds to it
++        if NSGlassEffectContainerView.instancesRespond(to: selector),
++           let implementation = class_getMethodImplementation(NSGlassEffectContainerView.self, selector) {
++            unsafeBitCast(implementation, to: Method.self)(self, selector, oldSize)
++        }
++        layoutsRun += 1
++        laidOut = now
++    }
++
++    override func viewDidEndLiveResize() {
++        super.viewDidEndLiveResize()
++        layOutWhatWasSkipped()
++    }
++
++    override func viewDidMoveToWindow() {
++        super.viewDidMoveToWindow()
++        laidOut = nil  // another window (or none) draws for another place
++        layOutWhatWasSkipped()
++    }
++
++    private func layOutWhatWasSkipped() {
++        guard owesLayout else { return }
++        owesLayout = false
++        needsLayout = true
++    }
++}
++
+ /// macOS 14 and 15: a behind-window-content blur with the glass view's corner
+ /// radius; its content view fills it, as in NSGlassEffectView.
+ final class LegacyGlassView: NSVisualEffectView, LabGlassSurface {
+@@ -69,12 +146,17 @@
          }
      }
  
