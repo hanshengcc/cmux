@@ -9,7 +9,7 @@
  }
  
  /// A glass container: the system container on macOS 26, a plain view below.
-@@ -43,11 +45,86 @@
+@@ -43,11 +45,81 @@
  
      /// A glass container (NSGlassEffectContainerView on macOS 26 and newer).
      static func container() -> any LabGlassContainer {
@@ -37,9 +37,6 @@
 +    private var laidOut: Look?
 +    /// A layout was skipped in this live resize.
 +    private var owesLayout = false
-+    /// Layouts that rendered the glass, and layouts skipped as still (tests).
-+    private(set) var layoutsRun = 0
-+    private(set) var layoutsSkipped = 0
 +
 +    private var look: Look? {
 +        guard let window else { return nil }
@@ -63,7 +60,6 @@
 +        if window?.inLiveResize == true, let now, now == laidOut, !subtreeAwaitsLayout {
 +            needsLayout = false
 +            owesLayout = true
-+            layoutsSkipped += 1
 +            return
 +        }
 +        typealias Method = @convention(c) (NSView, Selector, NSSize) -> Void
@@ -72,7 +68,6 @@
 +           let implementation = class_getMethodImplementation(NSGlassEffectContainerView.self, selector) {
 +            unsafeBitCast(implementation, to: Method.self)(self, selector, oldSize)
 +        }
-+        layoutsRun += 1
 +        laidOut = now
 +    }
 +
@@ -97,7 +92,7 @@
  /// macOS 14 and 15: a behind-window-content blur with the glass view's corner
  /// radius; its content view fills it, as in NSGlassEffectView.
  final class LegacyGlassView: NSVisualEffectView, LabGlassSurface {
-@@ -69,12 +146,17 @@
+@@ -69,12 +141,17 @@
          }
      }
  

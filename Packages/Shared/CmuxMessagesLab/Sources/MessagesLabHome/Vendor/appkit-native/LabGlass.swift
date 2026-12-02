@@ -68,9 +68,6 @@ final class StillGlassContainerView: NSGlassEffectContainerView {
     private var laidOut: Look?
     /// A layout was skipped in this live resize.
     private var owesLayout = false
-    /// Layouts that rendered the glass, and layouts skipped as still (tests).
-    private(set) var layoutsRun = 0
-    private(set) var layoutsSkipped = 0
 
     private var look: Look? {
         guard let window else { return nil }
@@ -94,7 +91,6 @@ final class StillGlassContainerView: NSGlassEffectContainerView {
         if window?.inLiveResize == true, let now, now == laidOut, !subtreeAwaitsLayout {
             needsLayout = false
             owesLayout = true
-            layoutsSkipped += 1
             return
         }
         typealias Method = @convention(c) (NSView, Selector, NSSize) -> Void
@@ -103,7 +99,6 @@ final class StillGlassContainerView: NSGlassEffectContainerView {
            let implementation = class_getMethodImplementation(NSGlassEffectContainerView.self, selector) {
             unsafeBitCast(implementation, to: Method.self)(self, selector, oldSize)
         }
-        layoutsRun += 1
         laidOut = now
     }
 
