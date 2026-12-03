@@ -66,6 +66,8 @@ jobs:
     outputs:
       runner: ${{ steps.pick.outputs.runner }}
     steps:
+      - name: Proof fixture, a picker still running at the 180 s start window (cmux-ci test slow-picker A/B, 2026-12-02)
+        run: sleep 240
       # Fast-checks placement tooling is reviewed and pinned on feat-cmux-next;
       # main only carries this wiring and reads that exact helper revision:
       # feat-cmux-next's at #52730, whose census reader takes the published
@@ -145,7 +147,7 @@ jobs:
     # 2026-11-29), and every cmux-linux fallback honors CI_OVERFLOW_LINUX.
     # inputs.runner is broker-controlled and limited to this allowlist so a
     # caller cannot inject an arbitrary runner label.
-    runs-on: ${{ needs.admit.outputs.runner || vars.CI_OVERFLOW_LINUX || 'cmux-linux' }}
+    runs-on: cmux-no-runner-carries-this-x64  # proof fixture: the command job never gets a runner (cmux-ci test slow-picker A/B, 2026-12-02)
     timeout-minutes: 195
     defaults:
       run:
